@@ -55,6 +55,10 @@
                padding-left: env(safe-area-inset-left); padding-right: env(safe-area-inset-right); }
         /* iOS Safari zooms the page when a field's font is smaller than 16px */
         @media (max-width: 640px) { input, select, textarea { font-size: 16px !important; } }
+    
+      /* Logo animasi (video kecil, dipotong membulat) */
+      .logo-anim { border-radius: 20%; overflow: hidden; flex-shrink: 0; background: #2f6b4a; }
+      .logo-anim video { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.03); pointer-events: none; }
     </style>
 </head>
 <body class="page-full">
@@ -70,7 +74,7 @@
         <div class="absolute right-32 top-10 w-40 h-40 rounded-full bg-accent-orange/15 blur-2xl pointer-events-none"></div>
 
         <div class="relative z-10 flex items-center gap-3">
-            <div class="w-11 h-11 rounded-xl bg-forest-500 flex items-center justify-center text-cream border border-sage-300/20"><i data-lucide="apple" class="w-6 h-6"></i></div>
+            <div class="logo-anim w-11 h-11"><video autoplay loop muted playsinline preload="auto" poster="/static/img/logo-poster.png" aria-label="Fruit Lens"><source src="/static/img/logo-anim.webm" type="video/webm"><source src="/static/img/logo-anim.mp4" type="video/mp4"></video></div>
             <span data-no-i18n class="font-display font-bold text-2xl">Fruit<span class="text-accent-orange">Lens</span></span>
         </div>
 
@@ -105,7 +109,7 @@
     <main class="flex items-center justify-center p-5 sm:p-10">
         <div class="w-full max-w-md">
             <div class="lg:hidden flex items-center justify-center gap-2 mb-6">
-                <div class="w-10 h-10 rounded-xl bg-forest-500 text-white flex items-center justify-center"><i data-lucide="apple" class="w-5 h-5"></i></div>
+                <div class="logo-anim w-10 h-10"><video autoplay loop muted playsinline preload="auto" poster="/static/img/logo-poster.png" aria-label="Fruit Lens"><source src="/static/img/logo-anim.webm" type="video/webm"><source src="/static/img/logo-anim.mp4" type="video/mp4"></video></div>
                 <span data-no-i18n class="font-display font-bold text-2xl text-forest-900">Fruit<span class="text-accent-orange">Lens</span></span>
             </div>
 
@@ -398,5 +402,14 @@
     }
     init();
 </script>
+<script>
+      /* Hormati pengaturan "reduce motion": logo diam jika perangkat meminta animasi dikurangi */
+      (function () {
+        try {
+          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          document.querySelectorAll(".logo-anim video").forEach(function (v) { v.removeAttribute("autoplay"); v.pause(); });
+        } catch (e) {}
+      })();
+    </script>
 </body>
 </html>

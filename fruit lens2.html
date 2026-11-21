@@ -260,6 +260,10 @@
           transform: rotate(360deg);
         }
       }
+
+      /* Logo animasi (video kecil, dipotong membulat) */
+      .logo-anim { border-radius: 20%; overflow: hidden; flex-shrink: 0; background: #2f6b4a; }
+      .logo-anim video { width: 100%; height: 100%; object-fit: cover; display: block; transform: scale(1.03); pointer-events: none; }
       .animate-spin-slow {
         animation: spin-slow 12s linear infinite;
       }
@@ -287,18 +291,7 @@
         <div>
           <!-- Brand Logo -->
           <div class="flex items-center gap-3 px-2 py-4 mb-6">
-            <div
-              class="relative flex items-center justify-center w-11 h-11 rounded-2xl bg-gradient-to-br from-forest-500 to-sage-500 text-white shadow-lg"
-            >
-              <i
-                data-lucide="aperture"
-                class="w-6 h-6 absolute animate-spin-slow"
-              ></i>
-              <i
-                data-lucide="apple"
-                class="w-4 h-4 relative z-10 text-cream"
-              ></i>
-            </div>
+            <div class="logo-anim w-11 h-11 shadow-lg"><video autoplay loop muted playsinline preload="auto" poster="/static/img/logo-poster.png" aria-label="Fruit Lens"><source src="/static/img/logo-anim.webm" type="video/webm"><source src="/static/img/logo-anim.mp4" type="video/mp4"></video></div>
             <div>
               <h1
                 data-no-i18n
@@ -453,11 +446,7 @@
           <div class="flex items-center gap-4">
             <!-- Mobile Logo Indicator -->
             <div class="lg:hidden flex items-center gap-2">
-              <div
-                class="w-8 h-8 rounded-lg bg-forest-500 text-white flex items-center justify-center"
-              >
-                <i data-lucide="apple" class="w-4 h-4"></i>
-              </div>
+              <div class="logo-anim w-8 h-8"><video autoplay loop muted playsinline preload="auto" poster="/static/img/logo-poster.png" aria-label="Fruit Lens"><source src="/static/img/logo-anim.webm" type="video/webm"><source src="/static/img/logo-anim.mp4" type="video/mp4"></video></div>
               <span data-no-i18n class="font-display font-bold text-lg text-forest-900"
                 >Fruit<span class="text-accent-orange">Lens</span></span
               >
@@ -1438,11 +1427,7 @@
           <!-- 7. ABOUT PAGE -->
           <section id="page-about" class="page-content space-y-6">
             <div class="bg-forest-900 text-white p-8 rounded-xl3 space-y-4">
-              <div
-                class="w-12 h-12 rounded-2xl bg-forest-500 flex items-center justify-center text-cream"
-              >
-                <i data-lucide="aperture" class="w-6 h-6"></i>
-              </div>
+              <div class="logo-anim w-12 h-12"><video autoplay loop muted playsinline preload="auto" poster="/static/img/logo-poster.png" aria-label="Fruit Lens"><source src="/static/img/logo-anim.webm" type="video/webm"><source src="/static/img/logo-anim.mp4" type="video/mp4"></video></div>
               <h2 class="font-display text-3xl font-bold">
                 About Fruit Lens AI Platform
               </h2>
@@ -2605,6 +2590,15 @@
         // Language changed: texts are swapped by i18n.js; reload the page data so dates, greeting and chart follow
         window.addEventListener("fl-lang", () => route());
       });
+    </script>
+    <script>
+      /* Hormati pengaturan "reduce motion": logo diam jika perangkat meminta animasi dikurangi */
+      (function () {
+        try {
+          if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+          document.querySelectorAll(".logo-anim video").forEach(function (v) { v.removeAttribute("autoplay"); v.pause(); });
+        } catch (e) {}
+      })();
     </script>
   </body>
 </html>

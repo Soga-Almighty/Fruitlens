@@ -6,7 +6,7 @@
  *   - Yang di-cache hanya: ikon, manifest, halaman offline, dan library CDN (tailwind, lucide, chart.js, font).
  * Naikkan VERSION setiap mengubah file ini atau aset statis supaya cache lama dibuang.
  */
-const VERSION = "v3";
+const VERSION = "v4";
 const STATIC_CACHE = `fruitlens-static-${VERSION}`;
 const CDN_CACHE = `fruitlens-cdn-${VERSION}`;
 
@@ -51,6 +51,9 @@ self.addEventListener("fetch", (event) => {
     event.respondWith(fetch(req).catch(() => caches.match("/offline.html")));
     return;
   }
+
+  // Video (logo animasi) dan permintaan Range tidak lewat service worker: Safari butuh Range, dan Cache API tidak bisa menyimpan respons parsial.
+  if (req.headers.has("range") || req.destination === "video") return;
 
   // Aset statis kita sendiri: cache dulu, perbarui di belakang layar.
   if (url.origin === self.location.origin && url.pathname.startsWith("/static/")) {
