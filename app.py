@@ -24,7 +24,7 @@ from werkzeug.middleware.proxy_fix import ProxyFix
 
 import auth
 import db
-import insforge
+import supa
 import store
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -62,9 +62,9 @@ def too_large(_error):
     return jsonify({"error": "That photo is too large (maximum 12 MB). Try again or choose a smaller photo."}), 413
 
 
-@app.errorhandler(insforge.InsforgeError)
-def insforge_failed(error):
-    return jsonify({"error": insforge.friendly(error)}), (error.status if 400 <= error.status < 600 else 502)
+@app.errorhandler(supa.SupabaseError)
+def supabase_failed(error):
+    return jsonify({"error": supa.friendly(error)}), (error.status if 400 <= error.status < 600 else 502)
 
 
 # --------------------------------------------------------------------------- #
@@ -206,10 +206,10 @@ def predict_probabilities(fruit, image):
 
 
 # --------------------------------------------------------------------------- #
-# Scan persistence (the data lives in the InsForge database, see store.py; photos stay on this server)
+# Scan persistence (the data lives in the Supabase database, see store.py; photos stay on this server)
 # --------------------------------------------------------------------------- #
 def save_thumbnail(image, user_id=None):
-    """Small JPEG stored as a data: URL inside the scan row itself (InsForge database).
+    """Small JPEG stored as a data: URL inside the scan row itself (Supabase database).
 
     Keeping the photo with the scan means it survives restarts and redeploys; a file on the server's disk is wiped
     on hosts without a persistent volume (e.g. Railway), which left the history without pictures.
@@ -334,7 +334,7 @@ def predict():
 
     try:
         return jsonify(predict_and_save(g.user["id"], fruit, image))
-    except (store.AuthExpired, insforge.InsforgeError):
+    except (store.AuthExpired, supa.SupabaseError):
         raise  # not a model problem: handled by the error handlers above
     except Exception as error:
         app.logger.exception("Prediction for %s failed", fruit)

@@ -1,0 +1,130 @@
+<!doctype html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kebijakan Privasi - Fruit Lens</title>
+<meta name="description" content="Kebijakan privasi Fruit Lens: data apa yang kami simpan, untuk apa, dan bagaimana menghapusnya.">
+<meta name="theme-color" content="#12261c">
+<link rel="icon" type="image/png" href="/static/icons/favicon-32.png">
+<style>
+  :root {
+    --bg: #f5f1e6; --text: #1b2a22; --muted: #4f6257; --line: #d9d3c0;
+    --brand: #12261c; --accent: #c8651b; --link: #1f6b45;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0f1d16; --text: #e9e6da; --muted: #a9b8ae; --line: #2a3d32; --brand: #0b1510; --accent: #f0883a; --link: #7fd1a0; }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font: 17px/1.65 "Plus Jakarta Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { background: var(--brand); color: #f3efe2; padding: 28px 20px; }
+  header .wrap { display: flex; align-items: center; gap: 14px; }
+  header img { width: 44px; height: 44px; border-radius: 20%; }
+  header b { font-size: 21px; letter-spacing: .2px; }
+  header b span { color: var(--accent); }
+  main, header .wrap { max-width: 760px; margin: 0 auto; }
+  main { padding: 28px 20px 64px; }
+  nav.lang { display: flex; gap: 10px; margin-bottom: 8px; }
+  nav.lang a { padding: 6px 14px; border: 1px solid var(--line); border-radius: 999px; color: var(--text); text-decoration: none; font-size: 15px; }
+  nav.lang a:hover, nav.lang a:focus-visible { border-color: var(--accent); outline: none; }
+  h1 { font-size: 30px; line-height: 1.2; margin: 28px 0 6px; }
+  h2 { font-size: 20px; margin: 30px 0 6px; }
+  p, li { max-width: 68ch; }
+  ul { padding-left: 22px; }
+  li { margin: 4px 0; }
+  .meta { color: var(--muted); margin: 0 0 18px; font-size: 15px; }
+  section + section { margin-top: 56px; padding-top: 36px; border-top: 1px solid var(--line); }
+  a { color: var(--link); }
+  a:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  footer { border-top: 1px solid var(--line); padding: 20px; text-align: center; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+<header>
+  <div class="wrap">
+    <img src="/static/icons/icon-192.png" alt="" width="44" height="44">
+    <b>Fruit<span>Lens</span></b>
+  </div>
+</header>
+
+<main>
+  <nav class="lang" aria-label="Bahasa / Language">
+    <a href="#id" hreflang="id">Bahasa Indonesia</a>
+    <a href="#en" hreflang="en">English</a>
+  </nav>
+
+  <section id="id" lang="id">
+    <h1>Kebijakan Privasi</h1>
+    <p class="meta">Terakhir diperbarui: Desember 2026</p>
+    <p>Fruit Lens adalah aplikasi web untuk memindai foto buah dan memperkirakan kematangannya. Halaman ini menjelaskan data apa yang kami simpan, untuk apa, dan bagaimana Anda dapat menghapusnya. Aplikasi ini dibuat sebagai proyek kuliah dan dikelola oleh pengembangnya secara pribadi.</p>
+
+    <h2>Data yang kami simpan</h2>
+    <ul>
+      <li><b>Data akun:</b> nama dan alamat email. Jika Anda masuk dengan Google, kami juga menerima nama, email, dan foto profil Google Anda. Kami tidak menerima kata sandi Google Anda.</li>
+      <li><b>Kata sandi:</b> jika Anda mendaftar dengan email, kata sandi disimpan dalam bentuk terenkripsi (hash) oleh penyedia autentikasi kami, Supabase. Kami tidak dapat membacanya.</li>
+      <li><b>Hasil pemindaian:</b> jenis buah, kondisi (mentah, matang, atau busuk), tingkat keyakinan model, indeks kesegaran, waktu pemindaian, dan versi kecil dari foto yang Anda unggah.</li>
+      <li><b>Cookie:</b> satu cookie sesi yang diperlukan agar Anda tetap masuk. Kami tidak memakai cookie iklan atau pelacak.</li>
+    </ul>
+
+    <h2>Untuk apa data dipakai</h2>
+    <p>Data hanya dipakai untuk menjalankan aplikasi: mengenali akun Anda, menampilkan riwayat pemindaian, dan membuat statistik serta saran di akun Anda sendiri. Kami tidak menjual data, tidak menampilkan iklan, dan tidak membagikan data Anda kepada pihak lain untuk tujuan pemasaran.</p>
+
+    <h2>Tempat data disimpan</h2>
+    <p>Data disimpan di layanan basis data Supabase. Setiap pengguna hanya dapat melihat data pemindaian miliknya sendiri. Aplikasi dijalankan di layanan hosting pihak ketiga. Foto diproses di server aplikasi untuk menghasilkan prediksi, dan tidak dikirim ke layanan AI pihak lain.</p>
+
+    <h2>Berapa lama data disimpan</h2>
+    <p>Data disimpan selama akun Anda aktif atau sampai Anda meminta penghapusan.</p>
+
+    <h2>Hak Anda</h2>
+    <p>Anda dapat meminta salinan atau penghapusan akun beserta seluruh riwayat pemindaian dengan menghubungi kami di <a href="mailto:Fruitlens.app@gmail.com">Fruitlens.app@gmail.com</a>. Kami akan menindaklanjuti sesegera mungkin. Anda juga dapat mencabut akses Fruit Lens dari akun Google Anda kapan saja melalui pengaturan keamanan akun Google.</p>
+
+    <h2>Anak-anak</h2>
+    <p>Fruit Lens tidak ditujukan untuk anak di bawah 13 tahun, dan kami tidak dengan sengaja mengumpulkan data dari mereka.</p>
+
+    <h2>Perubahan kebijakan</h2>
+    <p>Jika kebijakan ini berubah, versi terbaru akan ditampilkan di halaman ini beserta tanggal pembaruannya.</p>
+
+    <h2>Kontak</h2>
+    <p><a href="mailto:Fruitlens.app@gmail.com">Fruitlens.app@gmail.com</a></p>
+  </section>
+
+  <section id="en" lang="en">
+    <h1>Privacy Policy</h1>
+    <p class="meta">Last updated: December 2026</p>
+    <p>Fruit Lens is a web app that scans photos of fruit and estimates how ripe they are. This page explains what data we keep, why, and how you can have it deleted. The app is a university project run personally by its developer.</p>
+
+    <h2>Data we store</h2>
+    <ul>
+      <li><b>Account data:</b> your name and email address. If you sign in with Google, we also receive your Google name, email, and profile picture. We never receive your Google password.</li>
+      <li><b>Password:</b> if you sign up with email, your password is stored only as an encrypted hash by our authentication provider, Supabase. We cannot read it.</li>
+      <li><b>Scan results:</b> fruit type, condition (unripe, ripe, or rotten), model confidence, freshness index, scan time, and a small version of the photo you uploaded.</li>
+      <li><b>Cookies:</b> one essential session cookie that keeps you signed in. We use no advertising or tracking cookies.</li>
+    </ul>
+
+    <h2>How we use it</h2>
+    <p>Data is used only to run the app: to recognise your account, show your scan history, and build statistics and suggestions inside your own account. We do not sell data, show ads, or share your data with anyone for marketing.</p>
+
+    <h2>Where it is stored</h2>
+    <p>Data is stored with the Supabase database service. Each user can only see their own scan data. The app runs on a third-party hosting service. Photos are processed on the app server to produce a prediction and are not sent to any third-party AI service.</p>
+
+    <h2>How long we keep it</h2>
+    <p>We keep data while your account is active or until you ask us to delete it.</p>
+
+    <h2>Your choices</h2>
+    <p>You can ask for a copy of your data, or for your account and all scan history to be deleted, by emailing <a href="mailto:Fruitlens.app@gmail.com">Fruitlens.app@gmail.com</a>. We will act on it as soon as we can. You can also remove Fruit Lens's access from your Google account at any time in your Google account security settings.</p>
+
+    <h2>Children</h2>
+    <p>Fruit Lens is not intended for children under 13, and we do not knowingly collect data from them.</p>
+
+    <h2>Changes</h2>
+    <p>If this policy changes, the new version will appear on this page with its update date.</p>
+
+    <h2>Contact</h2>
+    <p><a href="mailto:Fruitlens.app@gmail.com">Fruitlens.app@gmail.com</a></p>
+  </section>
+</main>
+<footer>&copy; 2026 Fruit Lens</footer>
+</body>
+</html>

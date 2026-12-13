@@ -1,9 +1,9 @@
-"""Accounts for Fruit Lens, powered by InsForge (https://insforge.dev).
+"""Accounts for Fruit Lens, powered by Supabase (https://supabase.com).
 
-InsForge owns identities: sign-up, passwords, e-mail verification, password reset and Google sign-in.
-This Flask server talks to InsForge's REST API on behalf of the browser (a "backend for frontend"),
-so no InsForge key ever reaches the browser. After InsForge confirms who the user is, Flask opens its
-own signed session cookie and mirrors the user in the local SQLite `users` table (scans reference it).
+Supabase owns identities: sign-up, passwords, e-mail verification, password reset and Google sign-in.
+This Flask server talks to Supabase's REST API on behalf of the browser (a "backend for frontend"),
+so no Supabase key ever reaches the browser. After Supabase confirms who the user is, Flask opens its
+own signed session cookie that also holds the user's Supabase tokens (store.py uses them for the database).
 """
 import base64
 import hashlib
@@ -19,14 +19,14 @@ from flask import Blueprint, g, jsonify, redirect, request, session
 
 import db
 import legacy
-from insforge import (HTTP_TIMEOUT, InsforgeError, _cfg, anon_key, call, friendly, insforge_url, jwt_exp,
-                      password_problem, public_config)
+import supa
+from supa import SupabaseError, friendly, jwt_exp, password_min_length, password_problem, public_config, supabase_url
 
 log = logging.getLogger("fruitlens.auth")
 
 BASE_DIR = Path(__file__).resolve().parent
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]{2,}$")
-CODE_RE = re.compile(r"^\d{6}$")
+CODE_RE = re.compile(r"^\d{6,10}$")  # Supabase's e-mail code is 6 digits by default; the length can be set up to 10
 CSRF_HEADER = ("X-Requested-With", "fruitlens")
 MAX_FAILS, FAIL_WINDOW = 8, 600  # wrong passwords / codes per 10 minutes per (ip, email)
 _fails = defaultdict(list)
@@ -93,7 +93,7 @@ def init_auth(app):
         SESSION_COOKIE_HTTPONLY=True,
         SESSION_COOKIE_SAMESITE="Lax",  # Lax still sends the cookie on the top-level redirect back from Google
         SESSION_COOKIE_SECURE=https_deployment(),
-        PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 7,  # same as InsForge's refresh token
+        PERMANENT_SESSION_LIFETIME=60 * 60 * 24 * 7,  # a week, then sign in again
     )
     app.register_blueprint(bp)
     app.register_blueprint(pages)
@@ -122,7 +122,7 @@ def init_auth(app):
 # Errors
 # --------------------------------------------------------------------------- #
 class AuthRefused(Exception):
-    """We refuse to open a session even though InsForge accepted the credentials."""
+    """We refuse to open a session even though Supabase accepted the credentials."""
     def __init__(self, status, message):
         super().__init__(message)
         self.status, self.message = status, message
@@ -131,14 +131,14 @@ class AuthRefused(Exception):
 # --------------------------------------------------------------------------- #
 # Sessions
 #
-# The signed Flask cookie (HttpOnly) holds who the user is plus their InsForge tokens. The 15-minute access token and
-# the 7-day refresh token are what store.py uses to talk to the InsForge database AS that user.
+# The signed Flask cookie (HttpOnly) holds who the user is plus their Supabase tokens. The access token (1 hour by
+# default) and the refresh token are what store.py uses to talk to the Supabase database AS that user.
 # --------------------------------------------------------------------------- #
 def load_user():
     uid = session.get("uid")
     if not uid:
         return None
-    if not session.get("rt"):  # a cookie from before the InsForge database: it has no tokens, so sign in again
+    if not session.get("rt"):  # a cookie without tokens: sign in again
         session.clear()
         return None
     return {"id": uid, "name": session.get("name") or "", "email": session.get("email") or "",
@@ -157,18 +157,18 @@ def start_session(user, access_token, refresh_token, remember=True):
 
 
 def sign_in(result, remember=True):
-    """Open a Flask session from an InsForge {user, accessToken, refreshToken} response."""
-    iu = result.get("user") or {}
-    access_token, refresh_token = result.get("accessToken"), result.get("refreshToken")
-    email = str(iu.get("email") or "").strip().lower()
-    if not iu.get("id") or not access_token or not refresh_token or not email:
-        raise InsforgeError(502, "InsForge returned an unexpected response.")
-    profile = iu.get("profile") or {}
-    user = {"id": str(iu["id"]), "email": email,
-            "name": " ".join(str(profile.get("name") or email.split("@")[0]).split())[:60] or "User",
-            "avatar_url": profile.get("avatar_url") or None}
+    """Open a Flask session from a Supabase session {access_token, refresh_token, user}."""
+    su = result.get("user") or {}
+    access_token, refresh_token = result.get("access_token"), result.get("refresh_token")
+    email = str(su.get("email") or "").strip().lower()
+    if not su.get("id") or not access_token or not refresh_token or not email:
+        raise SupabaseError(502, "Supabase returned an unexpected response.")
+    meta = su.get("user_metadata") or {}
+    user = {"id": str(su["id"]), "email": email,
+            "name": " ".join(str(meta.get("name") or meta.get("full_name") or email.split("@")[0]).split())[:60] or "User",
+            "avatar_url": meta.get("avatar_url") or meta.get("picture") or None}
     start_session(user, access_token, refresh_token, remember)
-    legacy.import_scans(user, bool(iu.get("emailVerified")))  # brings back scans saved before the InsForge database
+    legacy.import_scans(user, bool(su.get("email_confirmed_at") or su.get("confirmed_at")))  # old scans from before the cloud database
     return public_user(user)
 
 
@@ -191,10 +191,10 @@ def fail(status, message, **extra):
 
 
 def run(ctx, fn):
-    """Run an InsForge-backed view and convert errors into JSON responses."""
+    """Run a Supabase-backed view and convert errors into JSON responses."""
     try:
         return fn()
-    except InsforgeError as e:
+    except SupabaseError as e:
         return fail(e.status if 400 <= e.status < 600 else 502, friendly(e, ctx))
     except AuthRefused as e:
         return fail(e.status, e.message)
@@ -205,25 +205,24 @@ def run(ctx, fn):
 # --------------------------------------------------------------------------- #
 @bp.get("/config")
 def config():
-    """What the login page needs: is InsForge reachable, which methods are on, password rules, one-time message."""
-    out = {"configured": bool(insforge_url()), "flash": session.pop("flash", None),
+    """What the login page needs: is Supabase reachable, which methods are on, password rules, one-time message."""
+    out = {"configured": bool(supabase_url()), "flash": session.pop("flash", None),
            "redirect_urls": [app_url() + "/auth/callback", app_url() + "/login"]}
     if not out["configured"]:
-        out["error"] = "InsForge is not configured. Add INSFORGE_URL and INSFORGE_ANON_KEY to your .env file."
+        out["error"] = "Supabase is not configured. Add SUPABASE_URL and SUPABASE_ANON_KEY to your .env file."
         return jsonify(out)
     try:
-        cfg = public_config(force=True)  # the login page always shows the current InsForge settings
-    except InsforgeError as e:
+        cfg = public_config(force=True)  # the login page always shows the current Supabase settings
+    except SupabaseError as e:
         out["error"] = friendly(e)
         return jsonify(out)
     out.update({
-        "google": "google" in (cfg.get("oAuthProviders") or []),
-        "verify_method": cfg.get("verifyEmailMethod") or "code",
-        "reset_method": cfg.get("resetPasswordMethod") or "code",
-        "require_verification": bool(cfg.get("requireEmailVerification")),
-        "password": {"min_length": cfg.get("passwordMinLength") or 8, "number": bool(cfg.get("requireNumber")),
-                     "lowercase": bool(cfg.get("requireLowercase")), "uppercase": bool(cfg.get("requireUppercase")),
-                     "special": bool(cfg.get("requireSpecialChar"))},
+        "google": cfg["google"],
+        "verify_method": "code",  # Fruit Lens uses e-mailed codes (see the e-mail templates in the README)
+        "reset_method": "code",
+        "require_verification": cfg["require_verification"],
+        "password": {"min_length": password_min_length(), "number": False, "lowercase": False, "uppercase": False,
+                     "special": False},
     })
     return jsonify(out)
 
@@ -255,17 +254,12 @@ def register():
         return fail(400, "Please enter a password (max. 128 characters).", field="password")
 
     def go():
-        cfg = public_config()
-        method = cfg.get("verifyEmailMethod") or "code"
-        problem = password_problem(password, cfg)
+        problem = password_problem(password)
         if problem:
             return fail(400, problem, field="password")
-        payload = {"email": email, "password": password, "name": name}
-        if cfg.get("requireEmailVerification") and method == "link":
-            payload["redirectTo"] = app_url() + "/login"
-        result = call("POST", "/api/auth/users", params={"client_type": "server"}, json=payload)
-        if result.get("requireEmailVerification") or not result.get("accessToken"):
-            return jsonify({"verify": True, "email": email, "method": method})
+        result = supa.sign_up(email, password, name)
+        if result.get("verify") or not result.get("access_token"):
+            return jsonify({"verify": True, "email": email, "method": "code"})
         return jsonify(sign_in(result)), 201
     return run("register", go)
 
@@ -283,12 +277,11 @@ def login():
 
     def go():
         try:
-            result = call("POST", "/api/auth/sessions", params={"client_type": "server"},
-                          json={"method": "password", "email": email, "password": password})
-        except InsforgeError as e:
-            if e.status in (400, 401):
+            result = supa.sign_in_password(email, password)
+        except SupabaseError as e:
+            if e.status in (400, 401, 422):
                 _fails[key].append(time.time())
-            if e.status == 403 and "verif" in (e.message or "").lower():
+            if e.code == "email_not_confirmed":
                 return fail(403, "Please verify your email first.", verify=True, email=email)
             raise
         _fails.pop(key, None)
@@ -308,10 +301,9 @@ def verify():
 
     def go():
         try:
-            result = call("POST", "/api/auth/email/verify", params={"client_type": "server"},
-                          json={"email": email, "otp": code})
-        except InsforgeError as e:
-            if e.status in (400, 401, 404):
+            result = supa.verify_signup_code(email, code)
+        except SupabaseError as e:
+            if e.status in (400, 401, 403, 404, 410, 422):
                 _fails[key].append(time.time())
             raise
         _fails.pop(key, None)
@@ -326,12 +318,8 @@ def resend():
         return fail(400, "Please enter a valid email address.", field="email")
 
     def go():
-        cfg = public_config()
-        payload = {"email": email}
-        if (cfg.get("verifyEmailMethod") or "code") == "link":
-            payload["redirectTo"] = app_url() + "/login"
-        call("POST", "/api/auth/email/send-verification", json=payload)
-        return jsonify({"ok": True, "method": cfg.get("verifyEmailMethod") or "code"})
+        supa.resend_signup(email)
+        return jsonify({"ok": True, "method": "code"})
     return run("resend", go)
 
 
@@ -342,47 +330,39 @@ def forgot():
         return fail(400, "Please enter a valid email address.", field="email")
 
     def go():
-        cfg = public_config()
-        method = cfg.get("resetPasswordMethod") or "code"
-        payload = {"email": email}
-        if method == "link":
-            payload["redirectTo"] = app_url() + "/login"
-        call("POST", "/api/auth/email/send-reset-password", json=payload)
-        return jsonify({"ok": True, "method": method})  # InsForge answers the same whether or not the email exists
+        supa.recover(email)
+        return jsonify({"ok": True, "method": "code"})  # Supabase answers the same whether or not the email exists
     return run("forgot", go)
 
 
 @bp.post("/reset")
 def reset():
     data = body()
-    email, code = clean_email(data.get("email")), str(data.get("code") or "").strip()
-    token, password = str(data.get("token") or "").strip(), str(data.get("password") or "")
+    email, code, password = clean_email(data.get("email")), str(data.get("code") or "").strip(), str(data.get("password") or "")
+    key = (request.remote_addr, email)
+    if throttled(key):
+        return fail(429, "Too many attempts. Please try again in a few minutes.")
     if not password or len(password) > 128:
         return fail(400, "Please enter a new password.", field="password")
-    if not token and not (EMAIL_RE.match(email) and CODE_RE.match(code)):
+    if not (EMAIL_RE.match(email) and CODE_RE.match(code)):
         return fail(400, "Enter the 6-digit code from your email.", field="code")
 
     def go():
-        problem = password_problem(password, public_config())
+        problem = password_problem(password)
         if problem:  # checked first, so a weak password never burns the one-time code
             return fail(400, problem, field="password")
-        reset_token = token
-        if not reset_token:  # "code" method: swap the 6-digit code for a reset token first
-            try:
-                reset_token = call("POST", "/api/auth/email/exchange-reset-password-token",
-                                   json={"email": email, "code": code}).get("token")
-            except InsforgeError as e:
-                if e.status in (400, 401, 404):
-                    return fail(400, "That code is invalid or has expired.", field="code")
-                raise
-            if not reset_token:
-                return fail(400, "That code is invalid or has expired.", field="code")
         try:
-            call("POST", "/api/auth/email/reset-password", json={"newPassword": password, "otp": reset_token})
-        except InsforgeError as e:
-            if e.status in (400, 401, 404) and token:
-                return fail(400, "This reset link is invalid or has expired. Please request a new one.")
+            recovery = supa.verify_recovery_code(email, code)
+        except SupabaseError as e:
+            if e.status in (400, 401, 403, 404, 410, 422):
+                _fails[key].append(time.time())
+                return fail(400, "That code is invalid or has expired.", field="code")
             raise
+        token = recovery.get("access_token")
+        if not token:
+            return fail(400, "That code is invalid or has expired.", field="code")
+        _fails.pop(key, None)
+        supa.update_password(token, password)
         return jsonify({"ok": True})
     return run("reset", go)
 
@@ -403,33 +383,29 @@ def flash_and_login(message):
 def google_start():
     if g.user:
         return redirect("/")
+    try:
+        cfg = public_config(force=True)
+    except SupabaseError as e:
+        return flash_and_login(friendly(e, "oauth"))
+    if not cfg.get("google"):
+        return flash_and_login("Google sign-in is not set up in Supabase yet (Authentication > Sign In / Providers > Google).")
     verifier = b64url(secrets.token_bytes(32))  # 43 chars, as PKCE requires
     challenge = b64url(hashlib.sha256(verifier.encode()).digest())
-    try:
-        data = call("GET", "/api/auth/oauth/google", params={
-            "redirect_uri": app_url() + "/auth/callback", "code_challenge": challenge, "prompt": "select_account"})
-    except InsforgeError as e:
-        return flash_and_login(friendly(e, "oauth"))
-    auth_url = str(data.get("authUrl") or "")
-    if not auth_url.startswith(("https://", "http://")):
-        return flash_and_login("Google sign-in is not set up in InsForge yet (Authentication > Auth Methods > Google).")
     session["oauth_verifier"] = verifier  # only this browser can finish the flow it started
-    return redirect(auth_url)
+    return redirect(supa.oauth_url(app_url() + "/auth/callback", challenge))
 
 
 @pages.get("/auth/callback")
 def google_callback():
     verifier = session.pop("oauth_verifier", None)
-    code = request.args.get("insforge_code")
-    if request.args.get("error") or request.args.get("insforge_error") or not code:
+    code = request.args.get("code")
+    if request.args.get("error") or request.args.get("error_code") or not code:
         return flash_and_login("Google sign-in was cancelled or did not finish. Please try again.")
     if not verifier:
         return flash_and_login("Your sign-in session expired. Please try again.")
     try:
-        result = call("POST", "/api/auth/oauth/exchange", params={"client_type": "server"},
-                      json={"code": code, "code_verifier": verifier})
-        sign_in(result)
-    except InsforgeError as e:
+        sign_in(supa.oauth_exchange(code, verifier))
+    except SupabaseError as e:
         return flash_and_login(friendly(e, "oauth-exchange"))
     except AuthRefused as e:
         return flash_and_login(e.message)

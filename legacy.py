@@ -1,4 +1,4 @@
-"""One-time import of scans saved in the OLD local SQLite database (fruitlens.db) into the InsForge database.
+"""One-time import of scans saved in the OLD local SQLite database (fruitlens.db) into the Supabase database.
 
 It runs by itself when someone signs in whose (verified) e-mail matches an account in the old database, so
 nobody loses their history. The old file is only read; the import is remembered in it so it never runs twice.
@@ -17,7 +17,7 @@ CHUNK = 100
 
 
 def _iso(local_text):
-    """Old rows stored local server time as 'YYYY-MM-DD HH:MM:SS'; InsForge wants a timestamp with a time zone."""
+    """Old rows stored local server time as 'YYYY-MM-DD HH:MM:SS'; the database wants a timestamp with a time zone."""
     try:
         return datetime.strptime(str(local_text)[:19], "%Y-%m-%d %H:%M:%S").astimezone().isoformat()
     except ValueError:

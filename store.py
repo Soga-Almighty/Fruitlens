@@ -1,10 +1,10 @@
-"""Fruit Lens data, stored in the InsForge database (PostgreSQL behind PostgREST).
+"""Fruit Lens data, stored in the Supabase database (PostgreSQL behind PostgREST).
 
-Every call is made AS THE SIGNED-IN USER: Flask sends that user's own InsForge access token, so the database's
+Every call is made AS THE SIGNED-IN USER: Flask sends that user's own Supabase access token, so the database's
 Row Level Security guarantees a user can only ever read or change their own scans, even if this code had a bug.
-The 15-minute access token is renewed automatically with the user's refresh token (kept in the signed session).
+The short-lived access token is renewed automatically with the user's refresh token (kept in the signed session).
 
-Tables (created by insforge_setup.sql): scans, fruits, conditions, tips. Function: scan_stats().
+Tables (created by supabase_setup.sql): scans, fruits, conditions, tips. Function: scan_stats().
 """
 import logging
 import re
@@ -15,25 +15,27 @@ from datetime import datetime, timedelta, timezone
 from flask import g, session
 
 import db
-import insforge
-from insforge import InsforgeError, call
+import supa
+from supa import SupabaseError, call
 
 log = logging.getLogger("fruitlens.store")
 
 CONDITION_ORDER = ["Unripe", "Ripe", "Rotten"]
 REF_TTL = 300  # seconds the fruit guide content is cached
 REFRESH_MARGIN = 60  # renew the access token when it has less than this many seconds left
-RECORDS = "/api/database/records"
-RPC = "/api/database/rpc"
-SETUP_HINT = ("The InsForge database is not set up yet. In InsForge open SQL Editor and run the file "
-              "insforge_setup.sql (see README, section Database).")
+RECORDS = "/rest/v1"
+RPC = "/rest/v1/rpc"
+SETUP_HINT = ("The Supabase database is not set up yet. In Supabase open SQL Editor and run the file "
+              "supabase_setup.sql (see README, section Database).")
+GRANT_HINT = ("The database permissions are missing. In Supabase open SQL Editor and run supabase_setup.sql again "
+              "(it contains the GRANT statements).")
 
 _ref = {"at": 0.0, "data": None}
 _ref_lock = threading.Lock()
 
 
 class AuthExpired(Exception):
-    """The user's InsForge session can no longer be renewed: they have to sign in again."""
+    """The user's Supabase session can no longer be renewed: they have to sign in again."""
 
 
 # --------------------------------------------------------------------------- #
@@ -44,19 +46,19 @@ def refresh_session():
     if not refresh_token:
         raise AuthExpired()
     try:
-        res = call("POST", "/api/auth/refresh", params={"client_type": "server"}, json={"refreshToken": refresh_token})
-    except InsforgeError as e:
+        res = supa.refresh(refresh_token)
+    except SupabaseError as e:
         if e.status in (400, 401, 403):
             session.clear()
             raise AuthExpired() from e
         raise
-    if not res.get("accessToken"):
+    if not res.get("access_token"):
         session.clear()
         raise AuthExpired()
-    session["at"] = res["accessToken"]
-    session["at_exp"] = insforge.jwt_exp(res["accessToken"])
-    if res.get("refreshToken"):  # InsForge hands out a rotated refresh token: keep the newest
-        session["rt"] = res["refreshToken"]
+    session["at"] = res["access_token"]
+    session["at_exp"] = supa.jwt_exp(res["access_token"])
+    if res.get("refresh_token"):  # Supabase hands out a rotated refresh token: keep the newest
+        session["rt"] = res["refresh_token"]
     return session["at"]
 
 
@@ -67,21 +69,23 @@ def access_token():
 
 
 def _db(method, path, *, params=None, body=None, prefer=None):
-    """One database call as the current user. Renews the token once if InsForge rejects it."""
+    """One database call as the current user. Renews the token once if Supabase rejects it."""
     headers = {"Prefer": prefer} if prefer else None
     for attempt in (1, 2):
         token = access_token() if attempt == 1 else refresh_session()
         try:
             return call(method, path, params=params, json=body, token=token, headers=headers, raw=True)
-        except InsforgeError as e:
+        except SupabaseError as e:
             if e.status == 401:
                 if attempt == 1:
                     continue
                 session.clear()
                 raise AuthExpired() from e
             low = (e.message or "").lower()
+            if e.code == "42501" or "permission denied" in low:
+                raise SupabaseError(503, GRANT_HINT) from e
             if e.status == 404 or "schema cache" in low or "could not find the" in low or "does not exist" in low:
-                raise InsforgeError(503, SETUP_HINT) from e
+                raise SupabaseError(503, SETUP_HINT) from e
             raise
 
 
@@ -124,10 +128,10 @@ def reference():
         data, fresh_until = _build_reference(fruits, conditions, tips), now
     except AuthExpired:
         raise
-    except Exception as error:  # tables missing / InsForge unreachable: keep the app usable with the built-in guide
+    except Exception as error:  # tables missing / Supabase unreachable: keep the app usable with the built-in guide
         log.warning("Using the built-in fruit guide (%s)", error)
         data = _ref["data"] or builtin_reference()
-        fresh_until = now - REF_TTL + 30  # try InsForge again in 30 seconds
+        fresh_until = now - REF_TTL + 30  # try Supabase again in 30 seconds
     with _ref_lock:
         _ref.update(at=fresh_until, data=data)
     return data
@@ -180,7 +184,7 @@ def scan_params(fruit_slug=None, condition_name=None, q=None):
 def add_scan(row):
     rows = _db("POST", f"{RECORDS}/scans", body=[row], prefer="return=representation")
     if not rows:
-        raise InsforgeError(502, "InsForge did not return the saved scan.")
+        raise SupabaseError(502, "Supabase did not return the saved scan.")
     return rows[0]
 
 

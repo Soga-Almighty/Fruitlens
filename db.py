@@ -1,7 +1,7 @@
 """Fruit Lens built-in content + the OLD local SQLite database.
 
-Since the InsForge database took over, this file is only used for (1) the built-in fruit guide content, which is the
-fallback and the source of insforge_setup.sql, and (2) reading old scans from fruitlens.db so legacy.py can import them.
+Since the Supabase database took over, this file is only used for (1) the built-in fruit guide content, which is the
+fallback and the source of supabase_setup.sql, and (2) reading old scans from fruitlens.db so legacy.py can import them.
 """
 import os
 import sqlite3

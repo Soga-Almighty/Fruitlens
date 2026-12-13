@@ -168,7 +168,7 @@
 
                     <div data-show="verify reset">
                         <label for="code" class="block text-xs font-bold uppercase tracking-wider text-forest-800 mb-1.5">6-digit code</label>
-                        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="000000" class="field w-full bg-white border border-forest-100 rounded-xl px-4 py-3 text-xl font-bold tracking-[.4em] text-center">
+                        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="10" placeholder="000000" class="field w-full bg-white border border-forest-100 rounded-xl px-4 py-3 text-xl font-bold tracking-[.4em] text-center">
                     </div>
 
                     <div data-show="signin register reset">
@@ -204,7 +204,7 @@
                     </div>
                 </form>
 
-                <p class="text-[11px] text-gray-400 flex items-center justify-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-forest-500"></i> Accounts are secured by InsForge. Your scans are private to your account.</p>
+                <p class="text-[11px] text-gray-400 flex items-center justify-center gap-1.5"><i data-lucide="shield-check" class="w-3.5 h-3.5 text-forest-500"></i> Accounts are secured by Supabase. Your scans are private to your account.</p>
             </div>
         </div>
     </main>
@@ -345,8 +345,8 @@
         if (['signin', 'register', 'forgot'].includes(mode) && !EMAIL_RE.test(v.email)) return showError('Please enter a valid email address.', 'email');
         if (['signin', 'register', 'reset'].includes(mode) && !v.password) return showError('Please enter your password.', 'password');
         if (['register', 'reset'].includes(mode) && passwordProblem(v.password)) return showError(passwordProblem(v.password), 'password');
-        if (mode === 'verify' && st.verifyMethod !== 'link' && !/^\d{6}$/.test(v.code)) return showError('Enter the 6-digit code from your email.', 'code');
-        if (mode === 'reset' && !st.token && !/^\d{6}$/.test(v.code)) return showError('Enter the 6-digit code from your email.', 'code');
+        if (mode === 'verify' && st.verifyMethod !== 'link' && !/^\d{6,10}$/.test(v.code)) return showError('Enter the 6-digit code from your email.', 'code');
+        if (mode === 'reset' && !st.token && !/^\d{6,10}$/.test(v.code)) return showError('Enter the 6-digit code from your email.', 'code');
         setBusy(true);
         try {
             if (mode === 'signin') {
@@ -391,7 +391,7 @@
         cfg.password = cfg.password || { min_length: 8 };
         if (cfg.error) { $('setup-text').textContent = cfg.error; $('setup-banner').classList.remove('hidden'); }
         if (cfg.google) { $('google-btn').classList.remove('hidden'); $('google-btn').classList.add('flex'); $('google-btn').addEventListener('click', () => { $('google-btn').querySelector('span').textContent = 'Redirecting to Google...'; }); }
-        else { $('google-off').classList.remove('hidden'); $('google-off-note').textContent = cfg.error ? 'Connect InsForge first (see README).' : 'Turn on Google in InsForge: Authentication > Auth Methods > Google.'; }
+        else { $('google-off').classList.remove('hidden'); $('google-off-note').textContent = cfg.error ? 'Connect Supabase first (see README).' : 'Turn on Google in Supabase: Authentication > Sign In / Providers > Google.'; }
         setMode(wantRegister ? 'register' : 'signin');
         if (cfg.flash) showError(cfg.flash);
         if (link) {
